@@ -1,32 +1,17 @@
 import MCP
 import Foundation
 
-let server = Server(
-    name: "Swift Version Server",
-    version: "1.0.0",
-    capabilities: .init(tools: .init(listChanged: false))
-)
-
-let transport = StdioTransport()
-try await server.start(transport: transport)
+let server = Server(name: "Swift Version Server", version: "1.0.0")
 
 let tool = Tool(name: "swift_version",
                 description: "Returns the current Swift version",
-                inputSchema: .object([
-                    "type": .string("object"),
-                    "additionalProperties": .bool(false)
-                ]))
+                inputSchema: [
+                    "type": "object",
+                    "additionalProperties": false
+                ])
 
-await server.withMethodHandler(ListTools.self) { params in
-    ListTools.Result(tools: [tool])
-}
-
-await server.withMethodHandler(CallTool.self) { params in
-    guard params.name == tool.name else {
-        throw MCPError.invalidParams("Wrong tool name: \(params.name)")
-    }
-    let version = swiftVersion() ?? "No version"
-    return CallTool.Result(content: [.text(text: version, annotations: nil, _meta: nil)])
+await server.addTool(tool) { _, _ in
+    .text(swiftVersion() ?? "No version")
 }
 
 func swiftVersion() -> String? {
@@ -48,4 +33,5 @@ func swiftVersion() -> String? {
     }
 }
 
-await server.waitUntilCompleted()
+try await server.start(transport: StdioTransport())
+try await server.waitUntilFinished()
